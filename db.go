@@ -3,15 +3,25 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "github.com/lib/pq"
+	_ "github.com/mattn/go-sqlite3"
 	"github.com/osm/migrator"
+)
+
+type dbBackend string
+
+const (
+	dbBackendPostgres dbBackend = "postgres"
+	dbBackendSQLite   dbBackend = "sqlite3"
 )
 
 // db contains the database connection and holds the database related methods.
 type db struct {
-	conn *sql.DB
+	conn    *sql.DB
+	backend dbBackend
 }
 
 // dump is a model of the dump table.
@@ -23,8 +33,8 @@ type dump struct {
 	insertedAt   string
 	ipAddress    string
 	deleteAfter  time.Time
-	username     *[]byte
-	password     *[]byte
+	username     []byte
+	password     []byte
 	deletedAt    *string
 }
 
@@ -44,18 +54,35 @@ type dumpInfo struct {
 
 // newDB initializes a new database connection with the provided connection
 // string.
-func newDB(cs string) (*db, error) {
+func newDB(backend, cs string) (*db, error) {
 	var conn *sql.DB
 	var err error
-	if conn, err = sql.Open("postgres", cs); err != nil {
-		return nil, fmt.Errorf("can't initialize database connection: %w", err)
-	}
 
-	if err = migrator.ToLatest(conn, getDatabaseRepository()); err != nil {
+	dbBackend, err := parseDBBackend(backend)
+	if err != nil {
 		return nil, err
 	}
 
-	return &db{conn}, nil
+	if conn, err = sql.Open(string(dbBackend), cs); err != nil {
+		return nil, fmt.Errorf("can't initialize database connection: %w", err)
+	}
+
+	if err = migrator.ToLatest(conn, getDatabaseRepository(dbBackend)); err != nil {
+		return nil, err
+	}
+
+	return &db{conn: conn, backend: dbBackend}, nil
+}
+
+func parseDBBackend(backend string) (dbBackend, error) {
+	switch strings.ToLower(backend) {
+	case "", "postgres", "postgresql":
+		return dbBackendPostgres, nil
+	case "sqlite", "sqlite3":
+		return dbBackendSQLite, nil
+	default:
+		return "", fmt.Errorf("unsupported database backend %q", backend)
+	}
 }
 
 // insertDump inserts a new dump to the database.
@@ -140,10 +167,10 @@ func (d *db) getFilesystemIDsToDelete() ([]string, error) {
 	FROM dump
 	WHERE
 		deleted_at IS NULL
-		AND delete_after <> '0001-01-01 01:12:12+01:12:12'
-		AND now() > delete_after;`
+		AND delete_after <> $1
+		AND $2 > delete_after;`
 
-	rows, err := d.conn.Query(query)
+	rows, err := d.conn.Query(query, time.Time{}, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -165,14 +192,14 @@ func (d *db) getFilesystemIDsToDelete() ([]string, error) {
 
 // deleteDumpByFilesystemID deletes the file by the given filesystem id.
 func (d *db) deleteDumpByFilesystemID(filesystemID string) error {
-	query := "UPDATE dump SET deleted_at = now() WHERE filesystem_id = $1"
+	query := "UPDATE dump SET deleted_at = $1 WHERE filesystem_id = $2"
 	stmt, err := d.conn.Prepare(query)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
 
-	_, err = stmt.Exec(filesystemID)
+	_, err = stmt.Exec(time.Now(), filesystemID)
 	if err != nil {
 		return err
 	}

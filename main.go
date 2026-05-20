@@ -77,6 +77,7 @@ func getCert(certManager *autocert.Manager) func(hello *tls.ClientHelloInfo) (*t
 
 func main() {
 	// Add command flags and parse them.
+	dbBackend := flag.String("db-backend", "postgres", "database backend: postgres or sqlite3")
 	cs := flag.String("cs", "", "database connection string")
 	dataDir := flag.String("data-dir", "", "data directory for uploaded files")
 	letsEncryptDomain := flag.String("lets-encrypt-domain", "", "let's encrypt domain name")
@@ -95,9 +96,9 @@ func main() {
 		fmt.Fprintf(os.Stderr, "-cs is required\n")
 		return
 	}
-	db, err := newDB(*cs)
+	db, err := newDB(*dbBackend, *cs)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: unable to initialize a database connection, %w\n", err)
+		fmt.Fprintf(os.Stderr, "error: unable to initialize a database connection, %v\n", err)
 		return
 	}
 

@@ -12,7 +12,7 @@ Check out cli at https://github.com/osm/dumpinen
 
 ## Requirements
 
-* A PostgreSQL server
+* A PostgreSQL server or a SQLite database file
 * A directory to store the files in
 * A set of public and private keys from age, see https://github.com/FiloSottile/age
 
@@ -22,7 +22,21 @@ Check out cli at https://github.com/osm/dumpinen
 $ go build
 $ age-keygen >agekey.txt
 $ ./dumpinen-server \
+	-db-backend postgres \
 	-cs <connection string> \
+	-data-dir /tmp \
+	-port 8080 \
+	-pub-key $(grep "public key:" agekey.txt | awk '{ print $NF }') \
+	-priv-key $(tail -n1 agekey.txt)
+```
+
+For SQLite, set `-db-backend sqlite3` and use the SQLite database path as the
+connection string:
+
+```sh
+$ ./dumpinen-server \
+	-db-backend sqlite3 \
+	-cs /tmp/dumpinen.db \
 	-data-dir /tmp \
 	-port 8080 \
 	-pub-key $(grep "public key:" agekey.txt | awk '{ print $NF }') \

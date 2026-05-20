@@ -215,9 +215,9 @@ func (a *app) routePostUI(w http.ResponseWriter, r *http.Request) {
 		deleteAfter:  deleteAfter,
 		filesystemID: filesystemID,
 		ipAddress:    r.RemoteAddr,
-		password:     &password,
+		password:     password,
 		publicID:     publicID,
-		username:     &username,
+		username:     username,
 	})
 	if err != nil {
 		log.Printf("insert dump error: %v\n", err)
@@ -324,9 +324,9 @@ func (a *app) routePost(w http.ResponseWriter, r *http.Request) {
 		deleteAfter:  deleteAfter,
 		filesystemID: filesystemID,
 		ipAddress:    r.RemoteAddr,
-		password:     &password,
+		password:     password,
 		publicID:     publicID,
-		username:     &username,
+		username:     username,
 	})
 	if err != nil {
 		log.Printf("insert dump error: %v\n", err)
@@ -384,15 +384,15 @@ func (a *app) routeGet(w http.ResponseWriter, r *http.Request) {
 	isProtected := false
 	var username []byte
 	var password []byte
-	if len(*dump.username) > 0 && len(*dump.password) > 0 {
+	if len(dump.username) > 0 && len(dump.password) > 0 {
 		isProtected = true
 
-		if username, err = a.decrypt(*dump.username); err != nil {
+		if username, err = a.decrypt(dump.username); err != nil {
 			log.Printf("error when decrypting username, %v\n", err)
 			internalServerError(w)
 			return
 		}
-		if password, err = a.decrypt(*dump.password); err != nil {
+		if password, err = a.decrypt(dump.password); err != nil {
 			log.Printf("error when decrypting username, %v\n", err)
 			internalServerError(w)
 			return
