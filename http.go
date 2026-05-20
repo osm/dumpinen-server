@@ -110,10 +110,14 @@ func (a *app) routePostUI(w http.ResponseWriter, r *http.Request) {
 	// Set the max bytes reader for the request and parse the form.
 	r.Body = http.MaxBytesReader(w, r.Body, a.maxFileSize)
 
-	// Parse the form, if we don't have a file upload we can check for the
-	// payload to not be too big here.
+	// Parse the form. Pasted clipboard data is sent with FormData, which uses
+	// multipart/form-data even for text-only payloads.
 	var err error
-	err = r.ParseForm()
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		err = r.ParseMultipartForm(a.maxFileSize)
+	} else {
+		err = r.ParseForm()
+	}
 	if err != nil {
 		if err.Error() == "http: request body too large" {
 			log.Printf("dump rejected, payload too big\n")

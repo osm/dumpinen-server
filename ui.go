@@ -152,6 +152,17 @@ const uiHTML = `<!DOCTYPE html>
 						foo
 					</div>
 				</div>
+				<div class="row">
+					<div class="rowNarrow">
+						# Dump clipboard contents:
+					</div>
+					<div class="rowNarrow">
+						Paste on this page
+					</div>
+					<div class="rowNarrow">
+						{{.Host}}/zjc75z94jSg
+					</div>
+				</div>
 				{{end}}
 				{{if .IsAbout}}
 				<div class="row">
@@ -239,5 +250,108 @@ const uiHTML = `<!DOCTYPE html>
 				{{end}}
 			</div>
 		</div>
+		{{if or .IsMain .IsText .IsFile}}
+		<script>
+			(function () {
+				function isFormField(element) {
+					if (!element) {
+						return false;
+					}
+					if (element.isContentEditable) {
+						return true;
+					}
+
+					var tagName = element.tagName;
+					return tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT";
+				}
+
+				function uploadForm(form) {
+					fetch("/dump", {
+						method: "POST",
+						body: form,
+					}).then(function (response) {
+						if (!response.ok) {
+							throw new Error("upload failed");
+						}
+						if (response.redirected) {
+							window.location = response.url;
+							return;
+						}
+						return response.text().then(function (text) {
+							if (text) {
+								window.location = text.trim();
+							}
+						});
+					}).catch(function () {
+						alert("upload failed");
+					});
+				}
+
+				function uploadFile(file, contentType) {
+					var form = new FormData();
+					form.append("file", file, file.name || "clipboard");
+					if (contentType) {
+						form.append("contentType", contentType);
+					}
+					uploadForm(form);
+				}
+
+				function uploadText(text, contentType) {
+					var form = new FormData();
+					form.append("text", text);
+					form.append("contentType", contentType || "text/plain; charset=utf-8");
+					uploadForm(form);
+				}
+
+				function uploadStringItem(item) {
+					item.getAsString(function (text) {
+						if (text === "") {
+							return;
+						}
+						uploadText(text, item.type);
+					});
+				}
+
+				document.addEventListener("paste", function (event) {
+					if (!event.clipboardData) {
+						return;
+					}
+					if (isFormField(event.target)) {
+						return;
+					}
+
+					var items = event.clipboardData.items || [];
+					for (var i = 0; i < items.length; i++) {
+						if (items[i].kind === "file") {
+							var file = items[i].getAsFile();
+							if (!file) {
+								continue;
+							}
+
+							event.preventDefault();
+							uploadFile(file, items[i].type);
+							return;
+						}
+					}
+
+					for (var j = 0; j < items.length; j++) {
+						if (items[j].kind !== "string") {
+							continue;
+						}
+
+						event.preventDefault();
+						uploadStringItem(items[j]);
+						return;
+					}
+
+					var text = event.clipboardData.getData("text");
+					if (text !== "") {
+						event.preventDefault();
+						uploadText(text, "text/plain; charset=utf-8");
+					}
+				});
+			})();
+		</script>
+		{{end}}
 	</body>
 </html>`
