@@ -27,6 +27,7 @@ func newPublicFileID() string {
 // app holds the main structure of this application.
 type app struct {
 	db          *db
+	accessLogs  chan dumpAccessLog
 	dataDir     string
 	port        string
 	maxFileSize int64
@@ -40,6 +41,7 @@ type app struct {
 func newApp(db *db, dataDir, port, pubKey, privKey string, maxFileSize int64, ui bool) (*app, error) {
 	app := &app{
 		db:          db,
+		accessLogs:  make(chan dumpAccessLog, 64),
 		dataDir:     dataDir,
 		port:        port,
 		maxFileSize: maxFileSize,
@@ -67,6 +69,14 @@ func newApp(db *db, dataDir, port, pubKey, privKey string, maxFileSize int64, ui
 	}
 
 	return app, nil
+}
+
+func (a *app) writeAccessLogs() {
+	for entry := range a.accessLogs {
+		if err := a.db.insertDumpAccessLog(&entry); err != nil {
+			log.Printf("unable to insert access log: %v\n", err)
+		}
+	}
 }
 
 func getCert(certManager *autocert.Manager) func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
@@ -132,6 +142,7 @@ func main() {
 
 	// Start the cleaner in a goroutine.
 	go app.cleaner()
+	go app.writeAccessLogs()
 
 	// Create the mux and push the router to it.
 	mux := http.NewServeMux()

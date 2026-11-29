@@ -460,13 +460,11 @@ func (a *app) routeGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Insert an entry to the access log.
-	if err = a.db.insertDumpAccessLog(&dumpAccessLog{
+	// Queue an entry for the access log.
+	a.logDownload(dumpAccessLog{
 		dumpID:    dump.id,
 		ipAddress: r.RemoteAddr,
-	}); err != nil {
-		log.Printf("unable to insert access log: %v\n", err)
-	}
+	})
 
 	// Serve the requested file.
 	w.Header().Set("Content-Type", dump.contentType)
@@ -484,4 +482,12 @@ func (a *app) routeGet(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusOK)
 	w.Write(data)
+}
+
+func (a *app) logDownload(entry dumpAccessLog) {
+	select {
+	case a.accessLogs <- entry:
+	default:
+		// Skip the entry when the queue is full so downloads can continue.
+	}
 }
